@@ -16,7 +16,9 @@ CreadX is a React Native (Expo) mobile app that connects Indian travelers with v
 - Headings: system serif (Georgia / Android serif), Body: system sans
 - Status pills: Confirmed (forest), Pending (turmeric), Completed (muted gold)
 
-## Features Implemented (v1)
+## Features Implemented
+
+### v1 (initial)
 1. **Home** — time-aware greeting, search bar, category chips (All / Family Packages / Weekend Getaways / Honeymoon / Adventure), Recommended carousel, Trending carousel, "Verified Local Agents" trust banner.
 2. **Explore Places** — photo-forward card stack of places shared by travelers/agents with like (POST) + comment counts.
 3. **Nearby Agents** — decorative map preview, language/category filter chips, agent cards (rating, distance, specialty, languages), Connect → bottom sheet with bio, Call & Message actions.
@@ -25,20 +27,24 @@ CreadX is a React Native (Expo) mobile app that connects Indian travelers with v
 6. **Destination Detail** — full hero, duration/category/trust meta cards, long description, highlights, sticky Book Now footer.
 7. **Booking Flow** — 3-step stepper (Dates → Travelers ± → Confirm) → "Booking Sent!" success → deep-link to Bookings tab.
 
+### v2 (latest)
+8. **Reviews & Ratings** — `POST /api/reviews` + `GET /api/destinations/{id}/reviews`; "Write a review" button on **Completed** bookings opens star-picker bottom sheet; reviews list shows on destination detail with avg-rating pill; duplicate-review prevented; booking marked `reviewed: true` after submission.
+9. **Real Date Picker** — custom month-grid calendar bottom sheet in booking step 1 (range selection, prev/next month nav, disabled past dates).
+10. **Image Gallery** — paged horizontal carousel on destination detail with animated pagination dots; backend startup migration auto-populates 3-4 images per destination.
+11. **Saved / Wishlist** — heart toggle on Home recommended cards + destination detail header; persisted via AsyncStorage (`@/src/utils/storage`); dedicated `/saved` screen accessible from Profile menu with empty state.
+12. **Explore Filters** — three rows of chips (Region: All / South India / North East · Vibe: family/honeymoon/adventure/getaways · Price: Budget / Mid / Premium) with "Clear filters (N)" reset button. Places seeded with region/vibe/price_band tags.
+
 ## API Endpoints
 - `GET /api/destinations?category=&trending=&recommended=` — list destinations
-- `GET /api/destinations/{id}` — single destination
+- `GET /api/destinations/{id}` — single destination (with multi-image gallery)
+- `GET /api/destinations/{id}/reviews` — reviews for a destination
+- `POST /api/reviews` — create review (validates rating 1-5, booking existence, duplicate)
 - `GET /api/agents?category=&language=` — list agents
-- `GET /api/places` — explore places
+- `GET /api/places` — explore places (now with region/vibe/price_band)
 - `POST /api/places/{id}/like` — increment likes
-- `GET /api/bookings` — list bookings
-- `POST /api/bookings` — create booking (computes total_price = price × travelers, status="Pending")
-
-## Seed Data
-- **10 destinations**: Kerala Backwaters, Munnar Tea Trails, Meghalaya Living Roots, Hampi, Nagaland Hornbill Festival, Majuli, Madurai, Tawang, Goa, Coorg
-- **6 agents**: Rajesh Kumar, Priya Sharma, Mohammed Ali, Lalrinawmi Hmar, Anjali Menon, Tenzing Norbu
-- **5 explore places** + **3 sample bookings** (Confirmed, Pending, Completed)
+- `GET /api/bookings` — list bookings (now includes `reviewed` flag)
+- `POST /api/bookings` — create booking
 
 ## Test Coverage
-- Backend: 15/15 pytest tests pass (filters, single fetch, like increment, booking creation, _id exclusion)
-- Frontend: all 5 tabs, destination detail, full booking flow, agent bottom sheet — all verified
+- Backend: 25/25 pytest tests pass (15 v1 + 10 v2: reviews CRUD validation, image migration, places filter fields)
+- Frontend: all v1 + v2 flows verified by testing agent — heart save persistence, calendar picker, image carousel, filters, review submission, saved screen.
