@@ -1,0 +1,120 @@
+{
+  "project_info": {
+    "name": "CreadX",
+    "domain": "Trust-first tourism platform connecting travelers with verified local agents in India",
+    "theme": "Light Theme",
+    "archetype": "1 (Organic & Earthy)"
+  },
+  "design_system": {
+    "colors": {
+      "primary": "#A85A43",
+      "secondary": "#1E3F33",
+      "accent": "#DAA520",
+      "background": "#FAF8F5",
+      "surface": "#FFFFFF",
+      "text_primary": "#1A1918",
+      "text_secondary": "#756F6B",
+      "border": "#E8E1D9",
+      "status": {
+        "confirmed": "#1E3F33",
+        "pending": "#DAA520",
+        "completed": "#A38A58"
+      }
+    },
+    "typography": {
+      "heading_font": "Playfair Display",
+      "body_font": "DM Sans",
+      "fallback_heading": "serif",
+      "fallback_body": "sans-serif"
+    },
+    "spacing_and_layout": {
+      "container_padding": "24px",
+      "card_padding": "16px",
+      "section_gap": "32px",
+      "item_gap": "16px",
+      "border_radius": {
+        "card": "16px",
+        "button": "8px",
+        "pill": "9999px"
+      },
+      "shadows": {
+        "card": "0px 8px 24px rgba(168, 90, 67, 0.08)",
+        "header": "0px 2px 10px rgba(0, 0, 0, 0.05)",
+        "inset_search": "inset 0px 2px 4px rgba(0, 0, 0, 0.05)"
+      }
+    },
+    "cultural_textures": {
+      "dividers": "Subtle 1px dashed or dotted lines using #E8E1D9 to mimic handloom threading.",
+      "image_overlays": "Linear gradient from transparent to rgba(26, 25, 24, 0.7) for text readability over rich destination photos without dulling the image.",
+      "accents": "Use minor tribal/kolam-inspired geometric motifs sparingly for empty states or backgrounds."
+    }
+  },
+  "screens": {
+    "Home": {
+      "greeting": "Text styled with Playfair Display (serif), size 24px, color charcoal. E.g., 'Good morning 👋 Where to next, family?'",
+      "search_bar": "Ivory background (#FAF8F5 or #FFFFFF) with subtle inset shadow, leaf or compass icon on the left, rounded-full. data-testid='home-search-input'",
+      "category_chips": "Horizontal ScrollView. Unselected: transparent background, #E8E1D9 border. Selected: #1E3F33 background, white text. Categories: Family Packages, Weekend Getaways, Honeymoon, Adventure.",
+      "recommended_carousel": "Horizontal cards. Image height 200px, 16px border radius. Gold star rating floating top-right. Bottom text area with title, rating, and price. data-testid='home-recommended-list'",
+      "trending_destinations": "Secondary horizontal carousel with smaller square or 4:5 cards."
+    },
+    "Explore": {
+      "layout": "Discover locations shared by travelers & agents. Use a stacked large card or Masonry layout.",
+      "cards": "Full-width immersive image (4:5 ratio). Gradient overlay at the bottom housing location pin, title, description, agent name, and likes/comments count. data-testid='explore-place-card'"
+    },
+    "Agents": {
+      "map_preview": "Height 200px map placeholder at the top. Rounded 16px, warm overlay tone.",
+      "filters": "Horizontal scroll pills: All, Family, Adventure, Luxury, Hindi, English.",
+      "agent_card": "Row layout. Left: Avatar 64x64 rounded-full. Right: Name, rating, distance, specialty, languages. Connect Button: Forest Green (#1E3F33) pill button (avoiding generic corporate teal). data-testid='agent-connect-button'"
+    },
+    "Bookings": {
+      "tabs": "Upcoming vs Past Trips toggle.",
+      "booking_card": "Trip name, Dates, Traveler count, Price. Status pills on top right (Confirmed: #1E3F33, Pending: #DAA520, Completed: #A38A58). data-testid='booking-card'"
+    },
+    "Profile": {
+      "layout": "User info at the top, followed by a list of settings, 'My Reviews', and Logout. Earthy dashed dividers between items."
+    },
+    "Destination_Detail": {
+      "hero": "Full screen or large parallax header image. Soft gradient at the bottom.",
+      "content": "Title (Playfair Display), Location, Price, Itinerary highlights (using custom icons).",
+      "sticky_footer": "White background surface with top shadow. 'Book Now' CTA primary button. data-testid='dest-book-now-btn'"
+    },
+    "Agent_Detail": {
+      "layout": "Bottom sheet or modal. Agent bio, languages, specialties. Call/message CTAs."
+    }
+  },
+  "media": {
+    "images": {
+      "hero_kerala": {
+        "url": "https://images.pexels.com/photos/34489429/pexels-photo-34489429.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Traditional Kerala houseboat on backwaters. Use for 'Recommended for You' or Destination Detail."
+      },
+      "hero_munnar": {
+        "url": "https://images.pexels.com/photos/35994958/pexels-photo-35994958.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Lush green tea estates of Munnar. Use for Destination Detail hero or Explore cards."
+      },
+      "hero_meghalaya": {
+        "url": "https://images.pexels.com/photos/10101268/pexels-photo-10101268.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Lush green hills of Meghalaya. Use for Trending Destinations or Explore feed."
+      },
+      "agent_avatar_1": {
+        "url": "https://images.unsplash.com/photo-1524081081171-7960da1de373?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwzfHxpbmRpYW4lMjBsb2NhbCUyMHBvcnRyYWl0fGVufDB8fHx8MTc4MTg0OTYxOHww&ixlib=rb-4.1.0&q=85",
+        "description": "Local Indian agent portrait."
+      },
+      "agent_avatar_2": {
+        "url": "https://images.pexels.com/photos/3838895/pexels-photo-3838895.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Local Indian senior woman agent portrait."
+      }
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build a React Native (Expo) app.",
+    "Do NOT use standard HTML/Tailwind; use React Native components (View, Text, ScrollView, TouchableOpacity) and React Native styling (StyleSheet or NativeWind if configured).",
+    "Use expo-font to load 'Playfair Display' (serif) and 'DM Sans' (sans-serif). Do NOT use @expo-google-fonts.",
+    "Strictly follow the Earthy & Organic color palette provided. Avoid generic corporate teal/blue.",
+    "Implement bottom tab navigation with 5 tabs (Home, Explore, Agents, Bookings, Profile).",
+    "All interactive elements MUST include a 'data-testid' attribute (e.g., testID='home-search-input' in React Native) for testing.",
+    "Cards must have warm shadows and 16px border-radius.",
+    "Implement the Booking flow layout (select dates -> travelers -> confirm mock payment).",
+    "Integrate the provided image URLs as source URIs for React Native Image components."
+  ]
+}
