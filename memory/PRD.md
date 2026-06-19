@@ -45,6 +45,16 @@ CreadX is a React Native (Expo) mobile app that connects Indian travelers with v
 - `GET /api/bookings` — list bookings (now includes `reviewed` flag)
 - `POST /api/bookings` — create booking
 
+### v3 (latest)
+13. **Curated Image Gallery** — every destination has a `gallery` field with hand-picked Unsplash/Pexels photos and per-image attribution (`{url, by}`); carousel overlays a "Curated by {agent}" italic caption pill + "N / M" counter. Each gallery is curated by the regional expert (e.g. Anjali M. for Kerala, Lalrinawmi H. for North East, Tenzing N. for Himalayas).
+14. **Saved-Share Wishlists** — share button on Saved screen creates a `Wishlist` via `POST /api/wishlists`, then uses native `Share.share()` (iOS/Android) or Clipboard fallback (web) to share a `/wishlist/{8-char-id}` link. New public viewer screen with forest-green branded banner, numbered destination cards, "Build your own wishlist" CTA. Backend validates non-empty + existing destinations, preserves order, never leaks `_id`.
+15. **Saved Screen Filters** — Region (All / South / North East) + Price bucket (Any / Under ₹20K / ₹20-30K / ₹30K+) chip rows with active-count "Clear (N)" reset button.
+
+## v3 API additions
+- `POST /api/wishlists` body `{destination_ids[], name?}` → `{id, name, destination_ids, created_at}` (400 if empty, 404 if no valid destinations)
+- `GET /api/wishlists/{id}` → full `{id, name, destinations: Destination[], created_at}` (404 if not found)
+- `GET /api/destinations` now includes `gallery: [{url, by}]` per destination
+
 ## Test Coverage
-- Backend: 25/25 pytest tests pass (15 v1 + 10 v2: reviews CRUD validation, image migration, places filter fields)
-- Frontend: all v1 + v2 flows verified by testing agent — heart save persistence, calendar picker, image carousel, filters, review submission, saved screen.
+- Backend: 33/33 pytest tests pass (15 v1 + 10 v2 + 7 v3 + 1 expected-skip)
+- Frontend: all v1/v2/v3 flows verified by testing agent — wishlist creation & share toast, saved filters, curated gallery captions & counter, wishlist viewer rendering & error state.
