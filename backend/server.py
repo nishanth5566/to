@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,53 +6,520 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
+# ============== MODELS ==============
+class Destination(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    title: str
+    location: str
+    region: str  # "south" | "northeast"
+    description: str
+    long_description: str
+    price: int
+    rating: float
+    image: str
+    images: List[str] = []
+    category: str  # "Family Packages" | "Weekend Getaways" | "Honeymoon" | "Adventure"
+    duration: str  # e.g. "5 Days / 4 Nights"
+    highlights: List[str] = []
+    trending: bool = False
+    recommended: bool = False
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class Agent(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    rating: float
+    distance: float  # in km
+    specialty: str
+    languages: List[str]
+    avatar: str
+    bio: str
+    phone: str
+    categories: List[str] = []  # ["Family", "Adventure", "Luxury"]
+    verified: bool = True
+
+
+class Place(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    location: str
+    description: str
+    image: str
+    agent_name: str
+    agent_role: str
+    likes: int
+    comments: int
+
+
+class Booking(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    destination_id: str
+    destination_title: str
+    location: str
+    start_date: str
+    end_date: str
+    travelers: int
+    total_price: int
+    status: str  # "Confirmed" | "Pending" | "Completed"
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class BookingCreate(BaseModel):
+    destination_id: str
+    start_date: str
+    end_date: str
+    travelers: int
+
+
+# ============== SEED DATA ==============
+SEED_DESTINATIONS = [
+    {
+        "title": "Kerala Backwaters",
+        "location": "Alleppey, Kerala",
+        "region": "south",
+        "description": "Serene houseboat stay with family-friendly activities",
+        "long_description": "Drift through palm-fringed canals on a traditional kettuvallam houseboat. Wake to mist over still waters, feast on banana-leaf meals, and watch fishermen at sunset.",
+        "price": 24999,
+        "rating": 4.8,
+        "image": "https://images.pexels.com/photos/34489429/pexels-photo-34489429.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "images": [
+            "https://images.pexels.com/photos/34489429/pexels-photo-34489429.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+            "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "category": "Family Packages",
+        "duration": "5 Days / 4 Nights",
+        "highlights": ["Private houseboat cruise", "Ayurvedic spa session", "Kathakali performance", "Village walks"],
+        "trending": True,
+        "recommended": True,
+    },
+    {
+        "title": "Munnar Tea Trails",
+        "location": "Munnar, Kerala",
+        "region": "south",
+        "description": "Walk through emerald tea estates wrapped in cloud",
+        "long_description": "High in the Western Ghats, rolling carpets of tea spill into misty valleys. Sip first-flush brews, meet pickers, and trail to Anamudi peak.",
+        "price": 18999,
+        "rating": 4.7,
+        "image": "https://images.pexels.com/photos/35994958/pexels-photo-35994958.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "images": ["https://images.pexels.com/photos/35994958/pexels-photo-35994958.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"],
+        "category": "Weekend Getaways",
+        "duration": "3 Days / 2 Nights",
+        "highlights": ["Tea factory tour", "Sunrise at Top Station", "Plantation homestay", "Spice garden visit"],
+        "trending": True,
+        "recommended": True,
+    },
+    {
+        "title": "Meghalaya Living Roots",
+        "location": "Cherrapunji, Meghalaya",
+        "region": "northeast",
+        "description": "Trek to ancient living root bridges in cloud forests",
+        "long_description": "In the wettest place on Earth, Khasi villagers train fig roots across rivers for generations. A surreal trek into emerald canyons and turquoise pools.",
+        "price": 32500,
+        "rating": 4.9,
+        "image": "https://images.pexels.com/photos/10101268/pexels-photo-10101268.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "images": ["https://images.pexels.com/photos/10101268/pexels-photo-10101268.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"],
+        "category": "Adventure",
+        "duration": "6 Days / 5 Nights",
+        "highlights": ["Double-decker root bridge trek", "Mawlynnong cleanest village", "Dawki turquoise river", "Khasi homestay"],
+        "trending": True,
+        "recommended": True,
+    },
+    {
+        "title": "Hampi Boulder Country",
+        "location": "Hampi, Karnataka",
+        "region": "south",
+        "description": "Wander through a 14th-century empire of ruins and boulders",
+        "long_description": "Sunset over Matanga Hill paints granite boulders gold. Vijayanagara temples whisper across the Tungabhadra river. Slow mornings, coracle rides, and hidden frescoes.",
+        "price": 16800,
+        "rating": 4.6,
+        "image": "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Adventure",
+        "duration": "4 Days / 3 Nights",
+        "highlights": ["Sunset at Matanga Hill", "Coracle ride", "Vittala Temple", "Boulder cycling"],
+        "trending": False,
+        "recommended": True,
+    },
+    {
+        "title": "Nagaland Hornbill Festival",
+        "location": "Kohima, Nagaland",
+        "region": "northeast",
+        "description": "Tribal warriors, war dances, bamboo and bonfires",
+        "long_description": "Sixteen Naga tribes converge at Kisama Heritage Village. Feast on smoked pork, sip rice beer, and witness fierce dances under hornbill-feather headdresses.",
+        "price": 38500,
+        "rating": 4.9,
+        "image": "https://images.unsplash.com/photo-1604608672516-f1b9b1d0c1e6?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1604608672516-f1b9b1d0c1e6?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Adventure",
+        "duration": "7 Days / 6 Nights",
+        "highlights": ["Hornbill Festival pass", "Khonoma green village", "Dzukou Valley trek", "Tribal homestay"],
+        "trending": True,
+        "recommended": False,
+    },
+    {
+        "title": "Majuli River Island",
+        "location": "Majuli, Assam",
+        "region": "northeast",
+        "description": "World's largest river island & Vaishnavite monasteries",
+        "long_description": "A floating world on the Brahmaputra. Satras hum with bhakti chants, Mishing villagers weave on stilt verandahs, and migratory birds carpet the sandbars.",
+        "price": 27500,
+        "rating": 4.7,
+        "image": "https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Family Packages",
+        "duration": "5 Days / 4 Nights",
+        "highlights": ["Satra mask-making", "Mishing stilt-village stay", "Bird watching", "River sunset"],
+        "trending": False,
+        "recommended": True,
+    },
+    {
+        "title": "Madurai Temple Trails",
+        "location": "Madurai, Tamil Nadu",
+        "region": "south",
+        "description": "Living temple city of jasmine, gopurams and music",
+        "long_description": "Walk the Meenakshi temple's thousand-pillared halls at dawn. Stitch through flower markets, listen to nadaswaram in courtyards, and feast on banana-leaf thalis.",
+        "price": 14500,
+        "rating": 4.6,
+        "image": "https://images.unsplash.com/photo-1606293459339-aa5d34a7b0e3?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1606293459339-aa5d34a7b0e3?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Honeymoon",
+        "duration": "3 Days / 2 Nights",
+        "highlights": ["Meenakshi dawn aarti", "Jasmine market walk", "Chettinad cuisine", "Heritage haveli stay"],
+        "trending": False,
+        "recommended": False,
+    },
+    {
+        "title": "Tawang Monasteries",
+        "location": "Tawang, Arunachal Pradesh",
+        "region": "northeast",
+        "description": "Himalayan monastery perched at 10,000 ft",
+        "long_description": "India's largest monastery floats above clouds at the Tibetan border. Sela Pass glaciers, war memorials, and the Monpa people's yak-butter chai stories.",
+        "price": 42000,
+        "rating": 4.8,
+        "image": "https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Honeymoon",
+        "duration": "8 Days / 7 Nights",
+        "highlights": ["Tawang Monastery", "Sela Pass", "Bumla Border", "Monpa village stay"],
+        "trending": True,
+        "recommended": False,
+    },
+    {
+        "title": "Goa Beach Retreat",
+        "location": "South Goa",
+        "region": "south",
+        "description": "Palm-shaded coves, Portuguese villas and slow days",
+        "long_description": "Skip the crowded north. Palolem, Patnem, and Agonda quiet you down. Hammocks, beach shacks, and the cleanest sunsets on the western coast.",
+        "price": 15999,
+        "rating": 4.5,
+        "image": "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Weekend Getaways",
+        "duration": "4 Days / 3 Nights",
+        "highlights": ["Palolem beach stay", "Dolphin spotting", "Portuguese heritage walk", "Spice plantation lunch"],
+        "trending": True,
+        "recommended": False,
+    },
+    {
+        "title": "Coorg Coffee Country",
+        "location": "Coorg, Karnataka",
+        "region": "south",
+        "description": "Mist-soaked coffee estates and Kodava traditions",
+        "long_description": "Scotland of India. Walk between Arabica trees, sip estate-roasted brews, hike to Tadiandamol, and eat pandi curry with akki roti at a Kodava home.",
+        "price": 19500,
+        "rating": 4.7,
+        "image": "https://images.unsplash.com/photo-1559827260-dc66d52bef19?auto=format&fit=crop&w=1200&q=80",
+        "images": ["https://images.unsplash.com/photo-1559827260-dc66d52bef19?auto=format&fit=crop&w=1200&q=80"],
+        "category": "Honeymoon",
+        "duration": "4 Days / 3 Nights",
+        "highlights": ["Coffee estate stay", "Abbey Falls", "Tadiandamol trek", "Kodava feast"],
+        "trending": False,
+        "recommended": True,
+    },
+]
+
+SEED_AGENTS = [
+    {
+        "name": "Rajesh Kumar",
+        "rating": 4.9,
+        "distance": 1.2,
+        "specialty": "Family Packages",
+        "languages": ["Hindi", "English"],
+        "avatar": "https://images.unsplash.com/photo-1524081081171-7960da1de373?auto=format&fit=crop&w=400&q=80",
+        "bio": "15 years curating family-friendly trips across South India. Known for handpicked homestays and zero-rush itineraries.",
+        "phone": "+91 98765 43210",
+        "categories": ["Family"],
+    },
+    {
+        "name": "Priya Sharma",
+        "rating": 4.8,
+        "distance": 2.5,
+        "specialty": "Honeymoon & Luxury",
+        "languages": ["Hindi", "English", "Tamil"],
+        "avatar": "https://images.pexels.com/photos/3838895/pexels-photo-3838895.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "bio": "Boutique luxury specialist. Crafts intimate retreats in Coorg, Munnar, and Andamans for couples seeking the slow life.",
+        "phone": "+91 99887 65432",
+        "categories": ["Luxury"],
+    },
+    {
+        "name": "Mohammed Ali",
+        "rating": 4.7,
+        "distance": 3.1,
+        "specialty": "Adventure & Trekking",
+        "languages": ["Hindi", "English", "Urdu"],
+        "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+        "bio": "Certified mountain guide. Has led 200+ treks through Western Ghats, Sahyadris, and Eastern Himalayas.",
+        "phone": "+91 97654 32109",
+        "categories": ["Adventure"],
+    },
+    {
+        "name": "Lalrinawmi Hmar",
+        "rating": 4.9,
+        "distance": 4.7,
+        "specialty": "North East Cultural Tours",
+        "languages": ["English", "Hindi", "Mizo"],
+        "avatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
+        "bio": "Mizoram-born storyteller. Connects travelers with tribal villages, weavers, and festival hosts across the seven sisters.",
+        "phone": "+91 98123 45678",
+        "categories": ["Adventure", "Family"],
+    },
+    {
+        "name": "Anjali Menon",
+        "rating": 4.8,
+        "distance": 5.4,
+        "specialty": "Kerala Backwaters & Ayurveda",
+        "languages": ["English", "Malayalam", "Hindi"],
+        "avatar": "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80",
+        "bio": "Born on a houseboat in Alleppey. Curates authentic backwater stays and verified Ayurvedic wellness retreats.",
+        "phone": "+91 96543 21098",
+        "categories": ["Family", "Luxury"],
+    },
+    {
+        "name": "Tenzing Norbu",
+        "rating": 4.9,
+        "distance": 6.8,
+        "specialty": "Himalayan Monasteries",
+        "languages": ["English", "Hindi", "Bhutia"],
+        "avatar": "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=400&q=80",
+        "bio": "Former monk turned guide. Curates monastery stays and high-altitude treks in Arunachal and Sikkim.",
+        "phone": "+91 95432 10987",
+        "categories": ["Adventure", "Luxury"],
+    },
+]
+
+SEED_PLACES = [
+    {
+        "title": "Jaipur City Palace",
+        "location": "Jaipur, Rajasthan",
+        "description": "Stunning architecture and vibrant history. A must-visit for every family exploring Rajasthan.",
+        "image": "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80",
+        "agent_name": "Ramesh K.",
+        "agent_role": "Local Agent",
+        "likes": 142,
+        "comments": 28,
+    },
+    {
+        "title": "Alleppey Backwater Sunset",
+        "location": "Alleppey, Kerala",
+        "description": "Golden hour on a kettuvallam. Coconut palms, still water, and the call of a hidden kingfisher.",
+        "image": "https://images.pexels.com/photos/34489429/pexels-photo-34489429.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "agent_name": "Anjali M.",
+        "agent_role": "Local Agent",
+        "likes": 308,
+        "comments": 54,
+    },
+    {
+        "title": "Living Root Bridge",
+        "location": "Nongriat, Meghalaya",
+        "description": "Centuries-old roots woven by Khasi families. A 3,000-step trek to reach this emerald cathedral.",
+        "image": "https://images.pexels.com/photos/10101268/pexels-photo-10101268.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "agent_name": "Lalrinawmi H.",
+        "agent_role": "Local Agent",
+        "likes": 487,
+        "comments": 76,
+    },
+    {
+        "title": "Hampi Boulders at Dusk",
+        "location": "Hampi, Karnataka",
+        "description": "Surreal granite landscape painted gold. Climb Matanga Hill before sunset for the view of a lifetime.",
+        "image": "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80",
+        "agent_name": "Mohammed A.",
+        "agent_role": "Local Agent",
+        "likes": 221,
+        "comments": 41,
+    },
+    {
+        "title": "Hornbill Festival, Kisama",
+        "location": "Kohima, Nagaland",
+        "description": "Sixteen Naga tribes, one heritage village. The dances begin at dawn — be there before the crowd.",
+        "image": "https://images.unsplash.com/photo-1604608672516-f1b9b1d0c1e6?auto=format&fit=crop&w=1200&q=80",
+        "agent_name": "Tenzing N.",
+        "agent_role": "Local Agent",
+        "likes": 392,
+        "comments": 67,
+    },
+]
+
+
+@app.on_event("startup")
+async def seed_data():
+    # Seed destinations
+    if await db.destinations.count_documents({}) == 0:
+        docs = [Destination(**d).dict() for d in SEED_DESTINATIONS]
+        await db.destinations.insert_many(docs)
+        logger.info(f"Seeded {len(docs)} destinations")
+
+    if await db.agents.count_documents({}) == 0:
+        docs = [Agent(**a).dict() for a in SEED_AGENTS]
+        await db.agents.insert_many(docs)
+        logger.info(f"Seeded {len(docs)} agents")
+
+    if await db.places.count_documents({}) == 0:
+        docs = [Place(**p).dict() for p in SEED_PLACES]
+        await db.places.insert_many(docs)
+        logger.info(f"Seeded {len(docs)} places")
+
+    if await db.bookings.count_documents({}) == 0:
+        # Seed a few sample bookings
+        dests = await db.destinations.find({}, {"_id": 0}).to_list(20)
+        if dests:
+            kerala = next((d for d in dests if "Kerala" in d["title"]), dests[0])
+            goa = next((d for d in dests if "Goa" in d["title"]), dests[1])
+            rajasthan = next((d for d in dests if "Hampi" in d["title"]), dests[2])
+            sample = [
+                Booking(
+                    destination_id=kerala["id"],
+                    destination_title=kerala["title"],
+                    location=kerala["location"],
+                    start_date="Mar 15, 2026",
+                    end_date="Mar 19, 2026",
+                    travelers=4,
+                    total_price=kerala["price"] * 4,
+                    status="Confirmed",
+                ).dict(),
+                Booking(
+                    destination_id=goa["id"],
+                    destination_title=goa["title"],
+                    location=goa["location"],
+                    start_date="Apr 22, 2026",
+                    end_date="Apr 25, 2026",
+                    travelers=3,
+                    total_price=goa["price"] * 3,
+                    status="Pending",
+                ).dict(),
+                Booking(
+                    destination_id=rajasthan["id"],
+                    destination_title="Royal Rajasthan",
+                    location="Jaipur, Rajasthan",
+                    start_date="Dec 10, 2025",
+                    end_date="Dec 14, 2025",
+                    travelers=2,
+                    total_price=92500,
+                    status="Completed",
+                ).dict(),
+            ]
+            await db.bookings.insert_many(sample)
+            logger.info(f"Seeded {len(sample)} bookings")
+
+
+# ============== ROUTES ==============
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "CreadX Tourism API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.get("/destinations", response_model=List[Destination])
+async def get_destinations(category: Optional[str] = None, trending: Optional[bool] = None, recommended: Optional[bool] = None):
+    query = {}
+    if category and category != "All":
+        query["category"] = category
+    if trending is not None:
+        query["trending"] = trending
+    if recommended is not None:
+        query["recommended"] = recommended
+    docs = await db.destinations.find(query, {"_id": 0}).to_list(100)
+    return [Destination(**d) for d in docs]
 
-# Include the router in the main app
+
+@api_router.get("/destinations/{dest_id}", response_model=Destination)
+async def get_destination(dest_id: str):
+    doc = await db.destinations.find_one({"id": dest_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Destination not found")
+    return Destination(**doc)
+
+
+@api_router.get("/agents", response_model=List[Agent])
+async def get_agents(category: Optional[str] = None, language: Optional[str] = None):
+    query = {}
+    if category and category != "All":
+        query["categories"] = category
+    if language:
+        query["languages"] = language
+    docs = await db.agents.find(query, {"_id": 0}).to_list(100)
+    return [Agent(**d) for d in docs]
+
+
+@api_router.get("/places", response_model=List[Place])
+async def get_places():
+    docs = await db.places.find({}, {"_id": 0}).to_list(100)
+    return [Place(**d) for d in docs]
+
+
+@api_router.post("/places/{place_id}/like")
+async def like_place(place_id: str):
+    result = await db.places.find_one_and_update(
+        {"id": place_id},
+        {"$inc": {"likes": 1}},
+        return_document=True,
+        projection={"_id": 0},
+    )
+    if not result:
+        raise HTTPException(404, "Place not found")
+    return {"likes": result["likes"]}
+
+
+@api_router.get("/bookings", response_model=List[Booking])
+async def get_bookings():
+    docs = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [Booking(**d) for d in docs]
+
+
+@api_router.post("/bookings", response_model=Booking)
+async def create_booking(input: BookingCreate):
+    dest = await db.destinations.find_one({"id": input.destination_id}, {"_id": 0})
+    if not dest:
+        raise HTTPException(404, "Destination not found")
+    booking = Booking(
+        destination_id=dest["id"],
+        destination_title=dest["title"],
+        location=dest["location"],
+        start_date=input.start_date,
+        end_date=input.end_date,
+        travelers=input.travelers,
+        total_price=dest["price"] * input.travelers,
+        status="Pending",
+    )
+    await db.bookings.insert_one(booking.dict())
+    return booking
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -63,12 +530,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
