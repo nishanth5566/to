@@ -57,7 +57,11 @@ export default function DestinationDetail() {
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
         {/* Hero */}
         <View style={styles.heroWrap}>
-          <ImageCarousel images={dest.images && dest.images.length > 0 ? dest.images : [dest.image]} height={360} width={SCREEN_W} />
+          <ImageCarousel
+            images={dest.gallery && dest.gallery.length > 0 ? dest.gallery : (dest.images && dest.images.length > 0 ? dest.images : [dest.image])}
+            height={360}
+            width={SCREEN_W}
+          />
           <View style={[styles.heroNav, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()} testID="dest-back-btn">
               <Ionicons name="chevron-back" size={22} color={colors.text} />

@@ -1,25 +1,34 @@
 import { useRef, useState } from 'react';
-import { View, Image, ScrollView, StyleSheet, Dimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { View, Text, Image, ScrollView, StyleSheet, Dimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { colors, radii } from '@/src/theme';
+import { colors, fonts, radii, spacing } from '@/src/theme';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
+type GalleryItem = string | { url: string; by?: string };
+
 type Props = {
-  images: string[];
+  images: GalleryItem[];
   height?: number;
   width?: number;
 };
 
+function asItem(g: GalleryItem) {
+  return typeof g === 'string' ? { url: g } : g;
+}
+
 export function ImageCarousel({ images, height = 360, width = SCREEN_W }: Props) {
   const [index, setIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  const items = images.map(asItem);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
     if (i !== index) setIndex(i);
   };
+
+  const current = items[index];
 
   return (
     <View style={{ width, height }}>
@@ -32,30 +41,30 @@ export function ImageCarousel({ images, height = 360, width = SCREEN_W }: Props)
         scrollEventThrottle={16}
         testID="image-carousel"
       >
-        {images.map((uri, i) => (
-          <View key={`${uri}-${i}`} style={{ width, height }}>
-            <Image source={{ uri }} style={StyleSheet.absoluteFill} />
+        {items.map((it, i) => (
+          <View key={`${it.url}-${i}`} style={{ width, height }}>
+            <Image source={{ uri: it.url }} style={StyleSheet.absoluteFill} />
             <LinearGradient
-              colors={['rgba(26,25,24,0.35)', 'transparent', 'rgba(26,25,24,0.45)']}
+              colors={['rgba(26,25,24,0.35)', 'transparent', 'rgba(26,25,24,0.55)']}
               style={StyleSheet.absoluteFill}
             />
           </View>
         ))}
       </ScrollView>
-      {images.length > 1 && (
+      {items.length > 1 && (
         <View style={styles.dots} pointerEvents="none">
-          {images.map((_, i) => (
-            <View
-              key={i}
-              style={[styles.dot, i === index && styles.dotActive]}
-            />
+          {items.map((_, i) => (
+            <View key={i} testID={`carousel-dot-${i}`} style={[styles.dot, i === index && styles.dotActive]} />
           ))}
         </View>
       )}
-      {images.length > 1 && (
-        <View style={styles.counter} pointerEvents="none">
+      {current?.by && (
+        <View style={styles.caption} pointerEvents="none">
+          <View style={styles.captionPill}>
+            <Text style={styles.captionText}>Curated by {current.by}</Text>
+          </View>
           <View style={styles.counterPill}>
-            {/* eslint-disable-next-line react-native/no-raw-text */}
+            <Text style={styles.counterText}>{index + 1} / {items.length}</Text>
           </View>
         </View>
       )}
@@ -73,16 +82,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.5)',
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  dotActive: { width: 18, backgroundColor: colors.accent },
+  caption: {
+    position: 'absolute',
+    bottom: 38,
+    left: spacing.lg,
+    right: spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  dotActive: {
-    width: 18,
-    backgroundColor: colors.accent,
+  captionPill: {
+    backgroundColor: 'rgba(26,25,24,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    maxWidth: '70%',
   },
-  counter: { position: 'absolute', bottom: 14, right: 14 },
-  counterPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radii.pill, backgroundColor: 'rgba(0,0,0,0.4)' },
+  captionText: { fontSize: 11, color: colors.textOnDark, fontFamily: fonts.serif, fontStyle: 'italic' },
+  counterPill: {
+    backgroundColor: 'rgba(26,25,24,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  counterText: { fontSize: 11, color: colors.textOnDark, fontWeight: '600' },
 });

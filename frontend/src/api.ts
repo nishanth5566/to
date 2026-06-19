@@ -23,6 +23,7 @@ export interface Destination {
   rating: number;
   image: string;
   images: string[];
+  gallery: { url: string; by: string }[];
   category: string;
   duration: string;
   highlights: string[];
@@ -107,4 +108,8 @@ export const api = {
   bookings: () => request<Booking[]>('/bookings'),
   createBooking: (body: { destination_id: string; start_date: string; end_date: string; travelers: number }) =>
     request<Booking>('/bookings', { method: 'POST', body: JSON.stringify(body) }),
+  createWishlist: (body: { destination_ids: string[]; name?: string }) =>
+    request<{ id: string; name: string; destination_ids: string[]; created_at: string }>('/wishlists', { method: 'POST', body: JSON.stringify(body) }),
+  wishlist: (id: string) =>
+    request<{ id: string; name: string; destinations: Destination[]; created_at: string }>(`/wishlists/${id}`),
 };

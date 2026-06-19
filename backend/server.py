@@ -34,6 +34,7 @@ class Destination(BaseModel):
     rating: float
     image: str
     images: List[str] = []
+    gallery: List[dict] = []  # [{url, by}] curated per-image attribution
     category: str  # "Family Packages" | "Weekend Getaways" | "Honeymoon" | "Adventure"
     duration: str  # e.g. "5 Days / 4 Nights"
     highlights: List[str] = []
@@ -86,6 +87,25 @@ class ReviewCreate(BaseModel):
     rating: int
     text: str
     traveler_name: Optional[str] = "Traveler"
+
+
+class Wishlist(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
+    name: str = "My CreadX wishlist"
+    destination_ids: List[str]
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class WishlistCreate(BaseModel):
+    destination_ids: List[str]
+    name: Optional[str] = "My CreadX wishlist"
+
+
+class WishlistView(BaseModel):
+    id: str
+    name: str
+    destinations: List[Destination]
+    created_at: str
 
 
 class Booking(BaseModel):
@@ -439,62 +459,70 @@ async def seed_data():
                 {"$set": {"region": p["region"], "vibe": p["vibe"], "price_band": p["price_band"]}},
             )
 
-    # Migration: ensure each destination has at least 3 images
-    extra_images_map = {
+    # Migration: refresh destination galleries with curated, agent-attributed images
+    curated_galleries = {
         "Kerala Backwaters": [
-            "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1602002418816-5c0aeef426aa?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1609952542600-91fbcc5ad15a?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1200&q=80", "Anjali M."),
+            ("https://images.pexels.com/photos/34489429/pexels-photo-34489429.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940", "Anjali M."),
+            ("https://images.unsplash.com/photo-1609952542600-91fbcc5ad15a?auto=format&fit=crop&w=1200&q=80", "Anjali M."),
+            ("https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80", "Anjali M."),
         ],
         "Munnar Tea Trails": [
-            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.pexels.com/photos/35994958/pexels-photo-35994958.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940", "Anjali M."),
+            ("https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80", "Anjali M."),
+            ("https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80", "Anjali M."),
         ],
         "Meghalaya Living Roots": [
-            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.pexels.com/photos/10101268/pexels-photo-10101268.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940", "Lalrinawmi H."),
+            ("https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80", "Lalrinawmi H."),
+            ("https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80", "Lalrinawmi H."),
         ],
         "Hampi Boulder Country": [
-            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80", "Mohammed A."),
+            ("https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80", "Mohammed A."),
+            ("https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80", "Mohammed A."),
         ],
         "Nagaland Hornbill Festival": [
-            "https://images.unsplash.com/photo-1518002171953-a080ee817e1f?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1604608672516-f1b9b1d0c1e6?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
+            ("https://images.unsplash.com/photo-1518002171953-a080ee817e1f?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
+            ("https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
         ],
         "Majuli River Island": [
-            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80", "Lalrinawmi H."),
+            ("https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80", "Lalrinawmi H."),
+            ("https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80", "Lalrinawmi H."),
         ],
         "Madurai Temple Trails": [
-            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1606293459339-aa5d34a7b0e3?auto=format&fit=crop&w=1200&q=80", "Priya S."),
+            ("https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80", "Priya S."),
+            ("https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80", "Priya S."),
         ],
         "Tawang Monasteries": [
-            "https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
+            ("https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
+            ("https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80", "Tenzing N."),
         ],
         "Goa Beach Retreat": [
-            "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80", "Rajesh K."),
+            ("https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80", "Rajesh K."),
+            ("https://images.unsplash.com/photo-1559827260-dc66d52bef19?auto=format&fit=crop&w=1200&q=80", "Rajesh K."),
         ],
         "Coorg Coffee Country": [
-            "https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
+            ("https://images.unsplash.com/photo-1559827260-dc66d52bef19?auto=format&fit=crop&w=1200&q=80", "Priya S."),
+            ("https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80", "Priya S."),
+            ("https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80", "Priya S."),
         ],
     }
-    async for d in db.destinations.find({}, {"_id": 0, "id": 1, "title": 1, "image": 1, "images": 1}):
-        current = d.get("images") or []
-        if len(current) >= 3:
+    async for d in db.destinations.find({}, {"_id": 0, "id": 1, "title": 1}):
+        gallery = curated_galleries.get(d["title"])
+        if not gallery:
             continue
-        extras = extra_images_map.get(d["title"], [])
-        combined = []
-        seen = set()
-        for url in [d["image"]] + current + extras:
-            if url and url not in seen:
-                seen.add(url)
-                combined.append(url)
-        await db.destinations.update_one({"id": d["id"]}, {"$set": {"images": combined[:4]}})
+        images = [url for url, _ in gallery]
+        gallery_attr = [{"url": url, "by": by} for url, by in gallery]
+        await db.destinations.update_one(
+            {"id": d["id"]},
+            {"$set": {"image": images[0], "images": images, "gallery": gallery_attr}},
+        )
 
     if await db.bookings.count_documents({}) == 0:
         # Seed a few sample bookings
@@ -649,6 +677,31 @@ async def create_review(input: ReviewCreate):
     # mark booking as reviewed
     await db.bookings.update_one({"id": input.booking_id}, {"$set": {"reviewed": True}})
     return review
+
+
+@api_router.post("/wishlists", response_model=Wishlist)
+async def create_wishlist(input: WishlistCreate):
+    if not input.destination_ids:
+        raise HTTPException(400, "At least one destination required")
+    # Validate destinations exist
+    count = await db.destinations.count_documents({"id": {"$in": input.destination_ids}})
+    if count == 0:
+        raise HTTPException(404, "No valid destinations in list")
+    wl = Wishlist(destination_ids=input.destination_ids, name=input.name or "My CreadX wishlist")
+    await db.wishlists.insert_one(wl.dict())
+    return wl
+
+
+@api_router.get("/wishlists/{wid}", response_model=WishlistView)
+async def get_wishlist(wid: str):
+    wl = await db.wishlists.find_one({"id": wid}, {"_id": 0})
+    if not wl:
+        raise HTTPException(404, "Wishlist not found")
+    dests = await db.destinations.find({"id": {"$in": wl["destination_ids"]}}, {"_id": 0}).to_list(50)
+    # Preserve order of destination_ids
+    by_id = {d["id"]: d for d in dests}
+    ordered = [by_id[i] for i in wl["destination_ids"] if i in by_id]
+    return WishlistView(id=wl["id"], name=wl["name"], destinations=[Destination(**d) for d in ordered], created_at=wl["created_at"])
 
 
 app.include_router(api_router)

@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 3 (curated gallery + saved-share wishlists + saved filters) PASS. Backend pytest 33 passed / 1 skipped (the skipped review-on-Completed-booking test is correctly skipped because the only seeded Completed booking has already been reviewed in earlier iterations). 7 new v3 tests cover: POST /api/wishlists happy path (returns 8-char id, name, destination_ids, created_at, no _id); default name 'My CreadX wishlist'; empty destination_ids → 400; only-unknown ids → 404; GET /api/wishlists/{id} returns full Destination objects, preserves order, no _id; unknown id → 404. Gallery tests confirm every destination has >=3 {url, by} entries and gallery[0].url === image. Mobile-web frontend verified at 390x844: (1) Home heart-saved 2 destinations. (2) Saved screen — all 8 expected testIDs present (saved-region-all/south/northeast, saved-price-all/low/mid/high, saved-share-btn). Region=South narrowed from 2→2 (both saved are South); Clear button correctly showed 'Clear (1)' and reset. (3) Share tapped → backend wishlist created → 'Link copied! Paste it anywhere to share.' note rendered with testID saved-share-note (clipboard read denied by Playwright security, but the note + 200 POST /api/wishlists in backend logs confirm the flow). (4) Created wishlist via API (id=d2e2c93e, 3 dests) and visited /wishlist/{id}: forest-green LinearGradient banner, 'Shared wishlist' tag, 'A CreadX traveler shared' kicker, name 'Tropical India dreams', subtitle '3 dream destinations curated for you', and 3 numbered cards labeled 01/02/03 in correct order. (5) Invalid wishlist id /wishlist/nope1234 → error icon + 'This wishlist link is invalid or expired.' + Explore CTA (testID wishlist-explore). (6) Destination detail (Kerala Backwaters): image-carousel renders, 'Curated by Anjali M.' caption pill and '1 / 4' counter pill visible at index 0, all 4 carousel-dot-{n} testIDs now present (the missing dot testIDs flagged in iter 2 have been added). All 25 regression backend tests + iteration-2 v2 tests still green. Only pre-existing RN-Web style warnings (shadow*, pointerEvents) — non-blocking.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/wishlists", "issue": "Wishlist.id uses uuid4()[:8] — 16^8 ≈ 4.3B IDs but no uniqueness check on insert. Collision risk is negligible for current scale; consider a retry-on-duplicate or a Mongo unique index for safety."},
+      {"endpoint": "POST /api/wishlists", "issue": "Validates at least one destination_id resolves but silently keeps any unknown ids in destination_ids; GET later quietly drops them. Acceptable but a 400 on partial-invalid would be stricter."},
+      {"endpoint": "GET /api/destinations/{unknown}/reviews", "issue": "Carry-over from iter 2: returns 200 + [] for non-existent destination, inconsistent with /api/destinations/{id}."},
+      {"endpoint": "startup", "issue": "Carry-over: @app.on_event deprecated; consider lifespan."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "global", "issues": ["Persistent RN-Web warnings (shadow*, pointerEvents) — same as iter 1/2, non-blocking."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_creadx_api.py",
+    "/app/backend/tests/test_creadx_v2_features.py",
+    "/app/backend/tests/test_creadx_v3_wishlists.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Add a unique index on wishlists.id (or retry-on-duplicate) before scaling.",
+    "OPTIONAL: Decide whether POST /api/wishlists should 400 when destination_ids contains any unknown id (currently 404 only when ALL are unknown).",
+    "OPTIONAL carry-over: GET /api/destinations/{id}/reviews could 404 when destination_id is unknown.",
+    "OPTIONAL carry-over: Migrate FastAPI startup/shutdown to lifespan; server.py ~727 lines is over the 700-line guideline (extract SEED_* + curated_galleries to backend/seed_data.py)."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 727 lines — past the 700-line guideline. Recommend extracting SEED_DESTINATIONS / SEED_AGENTS / SEED_PLACES / curated_galleries into backend/seed_data.py.",
+    "All endpoints exclude MongoDB _id via projections {\"_id\": 0}; verified in /api/destinations, /api/wishlists, /api/wishlists/{id}.",
+    "Wishlist viewer preserves order using {by_id} map indexed back through wl['destination_ids'] — correct and verified by reverse-order test case.",
+    "ImageCarousel handles both string and {url, by} entries gracefully via asItem helper; caption only renders when current.by is truthy."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_creadx_v3_wishlists.py (new)",
+    "/app/test_reports/iteration_3.json (new)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated, 33 pass / 1 skip)"
+  ],
+  "success_rate": {"backend": "100% (33/33 executed; 1 expected skip)", "frontend": "100% of iteration-3 critical flows"},
+  "seed_data_creation": "Created 4 TEST_ wishlists via backend (names: TEST_wl, default 'My CreadX wishlist', TEST_order, 'Tropical India dreams') + 1 ephemeral wishlist from the frontend Share button. No new destinations/agents/places/bookings.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL via EXPO_PUBLIC_BACKEND_URL (https://vibrant-india-tours-1.preview.emergentagent.com). v3 testIDs verified present: saved-share-btn, saved-share-note, saved-region-{all|south|northeast}, saved-price-{all|low|mid|high}, saved-clear-filters, wishlist-back, wishlist-name, wishlist-explore, wishlist-build-own, wishlist-card-{id}, carousel-dot-{n} (these were missing in iter 2 and have been added). image-carousel container is the scrollable ScrollView — Playwright cannot reliably swipe it (use evaluate+scrollTo); to verify the caption changes you can either tap dots (no onPress on dots in current code — they are display-only) or programmatically scroll. Counter and 'Curated by {name}' caption verified at index 0 for Kerala Backwaters (Anjali M., 4 images). Clipboard read on web is denied by browser permission policy; assert the saved-share-note text instead. Pre-existing RN-Web style warnings (shadow*, pointerEvents) persist — non-blocking.",
+  "rca_of_issue": "No functional bugs found in iteration 3 features. All 3 features (curated gallery, saved-share wishlist, saved filters) work end-to-end across backend + mobile web frontend."
+}
