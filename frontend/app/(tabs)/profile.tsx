@@ -2,20 +2,22 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 
 import { colors, fonts, radii, shadows, spacing } from '@/src/theme';
 
 const MENU = [
-  { icon: 'heart-outline', label: 'Saved Destinations', testID: 'profile-saved' },
-  { icon: 'star-outline', label: 'My Reviews', testID: 'profile-reviews' },
-  { icon: 'card-outline', label: 'Payment Methods', testID: 'profile-payments' },
-  { icon: 'location-outline', label: 'Addresses', testID: 'profile-addresses' },
-  { icon: 'notifications-outline', label: 'Notifications', testID: 'profile-notifications' },
-  { icon: 'help-circle-outline', label: 'Help & Support', testID: 'profile-help' },
-  { icon: 'document-text-outline', label: 'Terms & Privacy', testID: 'profile-terms' },
+  { icon: 'heart-outline', label: 'Saved Destinations', testID: 'profile-saved', route: '/saved' as const },
+  { icon: 'star-outline', label: 'My Reviews', testID: 'profile-reviews', route: null },
+  { icon: 'card-outline', label: 'Payment Methods', testID: 'profile-payments', route: null },
+  { icon: 'location-outline', label: 'Addresses', testID: 'profile-addresses', route: null },
+  { icon: 'notifications-outline', label: 'Notifications', testID: 'profile-notifications', route: null },
+  { icon: 'help-circle-outline', label: 'Help & Support', testID: 'profile-help', route: null },
+  { icon: 'document-text-outline', label: 'Terms & Privacy', testID: 'profile-terms', route: null },
 ] as const;
 
 export default function ProfileScreen() {
+  const router = useRouter();
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -68,7 +70,12 @@ export default function ProfileScreen() {
         <View style={styles.menuWrap}>
           {MENU.map((item, idx) => (
             <View key={item.label}>
-              <TouchableOpacity style={styles.menuItem} activeOpacity={0.6} testID={item.testID}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                activeOpacity={0.6}
+                testID={item.testID}
+                onPress={() => item.route ? router.push(item.route) : undefined}
+              >
                 <View style={styles.menuIconWrap}>
                   <Ionicons name={item.icon as any} size={18} color={colors.secondary} />
                 </View>

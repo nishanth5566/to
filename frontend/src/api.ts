@@ -54,6 +54,9 @@ export interface Place {
   agent_role: string;
   likes: number;
   comments: number;
+  region: string;
+  vibe: string;
+  price_band: string;
 }
 
 export interface Booking {
@@ -66,6 +69,17 @@ export interface Booking {
   travelers: number;
   total_price: number;
   status: 'Confirmed' | 'Pending' | 'Completed';
+  reviewed?: boolean;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  destination_id: string;
+  booking_id: string;
+  rating: number;
+  text: string;
+  traveler_name: string;
   created_at: string;
 }
 
@@ -79,6 +93,9 @@ export const api = {
     return request<Destination[]>(`/destinations${qs ? '?' + qs : ''}`);
   },
   destination: (id: string) => request<Destination>(`/destinations/${id}`),
+  destinationReviews: (id: string) => request<Review[]>(`/destinations/${id}/reviews`),
+  createReview: (body: { destination_id: string; booking_id: string; rating: number; text: string; traveler_name?: string }) =>
+    request<Review>('/reviews', { method: 'POST', body: JSON.stringify(body) }),
   agents: (params?: { category?: string }) => {
     const q = new URLSearchParams();
     if (params?.category && params.category !== 'All') q.set('category', params.category);

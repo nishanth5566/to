@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 
 import { colors, fonts, radii, shadows, spacing } from '@/src/theme';
 import { api, Destination } from '@/src/api';
+import { useSaved } from '@/src/store/saved';
 
 const CATEGORIES = ['All', 'Family Packages', 'Weekend Getaways', 'Honeymoon', 'Adventure'];
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -31,6 +32,7 @@ function greeting() {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { has, toggle } = useSaved();
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [recommended, setRecommended] = useState<Destination[]>([]);
@@ -150,6 +152,13 @@ export default function HomeScreen() {
                       <Ionicons name="star" size={11} color={colors.accent} />
                       <Text style={styles.ratingText}>{d.rating}</Text>
                     </View>
+                    <TouchableOpacity
+                      style={styles.heartBadge}
+                      onPress={(e) => { e.stopPropagation?.(); toggle(d.id); }}
+                      testID={`home-save-${d.id}`}
+                    >
+                      <Ionicons name={has(d.id) ? 'heart' : 'heart-outline'} size={16} color={has(d.id) ? colors.primary : colors.text} />
+                    </TouchableOpacity>
                     <View style={styles.recBody}>
                       <Text style={styles.recTitle} numberOfLines={1}>{d.title}</Text>
                       <View style={styles.locationRow}>
@@ -300,6 +309,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    ...shadows.soft,
+  },
+  heartBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(250,248,245,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
     ...shadows.soft,
   },
   ratingText: { fontSize: 12, fontWeight: '700', color: colors.text },

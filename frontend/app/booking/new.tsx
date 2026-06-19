@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { colors, fonts, radii, shadows, spacing } from '@/src/theme';
 import { api, Destination } from '@/src/api';
+import { CalendarPicker } from '@/src/components/CalendarPicker';
 
 function formatDate(d: Date) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -29,14 +30,15 @@ export default function NewBooking() {
   const [travelers, setTravelers] = useState(2);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
-  // pick dates 30 days out, duration 4 days
-  const start = new Date();
-  start.setDate(start.getDate() + 30);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 4);
-  const [startDate] = useState(formatDate(start));
-  const [endDate] = useState(formatDate(end));
+  // initialize default dates 30 days out, 4-day stay
+  const defStart = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return d; })();
+  const defEnd = (() => { const d = new Date(defStart); d.setDate(d.getDate() + 4); return d; })();
+  const [startDateObj, setStartDateObj] = useState<Date>(defStart);
+  const [endDateObj, setEndDateObj] = useState<Date>(defEnd);
+  const startDate = formatDate(startDateObj);
+  const endDate = formatDate(endDateObj);
 
   useEffect(() => {
     if (!id) return;
@@ -138,7 +140,12 @@ export default function NewBooking() {
         {step === 1 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>When are you traveling?</Text>
-            <View style={styles.dateCard}>
+            <TouchableOpacity
+              style={styles.dateCard}
+              onPress={() => setCalendarOpen(true)}
+              activeOpacity={0.85}
+              testID="booking-open-calendar"
+            >
               <View style={styles.dateBlock}>
                 <Text style={styles.dateLabel}>Start</Text>
                 <Text style={styles.dateValue}>{startDate}</Text>
@@ -150,8 +157,18 @@ export default function NewBooking() {
                 <Text style={styles.dateLabel}>End</Text>
                 <Text style={styles.dateValue}>{endDate}</Text>
               </View>
-            </View>
-            <Text style={styles.hint}>Suggested dates based on best season. Your local agent will help finalize after booking.</Text>
+              <View style={styles.calendarIcon}>
+                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.hint}>Tap to pick exact travel dates from the calendar.</Text>
+            <CalendarPicker
+              visible={calendarOpen}
+              initialStart={startDateObj}
+              initialEnd={endDateObj}
+              onCancel={() => setCalendarOpen(false)}
+              onConfirm={(s, e) => { setStartDateObj(s); setEndDateObj(e); setCalendarOpen(false); }}
+            />
           </View>
         )}
 

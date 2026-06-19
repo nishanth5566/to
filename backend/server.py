@@ -65,6 +65,27 @@ class Place(BaseModel):
     agent_role: str
     likes: int
     comments: int
+    region: str = "south"  # south | northeast | other
+    vibe: str = "Family Packages"
+    price_band: str = "mid"  # budget | mid | premium
+
+
+class Review(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    destination_id: str
+    booking_id: str
+    rating: int
+    text: str
+    traveler_name: str = "Traveler"
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class ReviewCreate(BaseModel):
+    destination_id: str
+    booking_id: str
+    rating: int
+    text: str
+    traveler_name: Optional[str] = "Traveler"
 
 
 class Booking(BaseModel):
@@ -77,6 +98,7 @@ class Booking(BaseModel):
     travelers: int
     total_price: int
     status: str  # "Confirmed" | "Pending" | "Completed"
+    reviewed: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -333,6 +355,9 @@ SEED_PLACES = [
         "agent_role": "Local Agent",
         "likes": 142,
         "comments": 28,
+        "region": "other",
+        "vibe": "Family Packages",
+        "price_band": "mid",
     },
     {
         "title": "Alleppey Backwater Sunset",
@@ -343,6 +368,9 @@ SEED_PLACES = [
         "agent_role": "Local Agent",
         "likes": 308,
         "comments": 54,
+        "region": "south",
+        "vibe": "Family Packages",
+        "price_band": "premium",
     },
     {
         "title": "Living Root Bridge",
@@ -353,6 +381,9 @@ SEED_PLACES = [
         "agent_role": "Local Agent",
         "likes": 487,
         "comments": 76,
+        "region": "northeast",
+        "vibe": "Adventure",
+        "price_band": "premium",
     },
     {
         "title": "Hampi Boulders at Dusk",
@@ -363,6 +394,9 @@ SEED_PLACES = [
         "agent_role": "Local Agent",
         "likes": 221,
         "comments": 41,
+        "region": "south",
+        "vibe": "Adventure",
+        "price_band": "budget",
     },
     {
         "title": "Hornbill Festival, Kisama",
@@ -373,6 +407,9 @@ SEED_PLACES = [
         "agent_role": "Local Agent",
         "likes": 392,
         "comments": 67,
+        "region": "northeast",
+        "vibe": "Adventure",
+        "price_band": "premium",
     },
 ]
 
@@ -394,6 +431,70 @@ async def seed_data():
         docs = [Place(**p).dict() for p in SEED_PLACES]
         await db.places.insert_many(docs)
         logger.info(f"Seeded {len(docs)} places")
+    else:
+        # Migration: backfill region/vibe/price_band on existing places
+        for p in SEED_PLACES:
+            await db.places.update_one(
+                {"title": p["title"]},
+                {"$set": {"region": p["region"], "vibe": p["vibe"], "price_band": p["price_band"]}},
+            )
+
+    # Migration: ensure each destination has at least 3 images
+    extra_images_map = {
+        "Kerala Backwaters": [
+            "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1602002418816-5c0aeef426aa?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1609952542600-91fbcc5ad15a?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Munnar Tea Trails": [
+            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Meghalaya Living Roots": [
+            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Hampi Boulder Country": [
+            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Nagaland Hornbill Festival": [
+            "https://images.unsplash.com/photo-1518002171953-a080ee817e1f?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Majuli River Island": [
+            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Madurai Temple Trails": [
+            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Tawang Monasteries": [
+            "https://images.unsplash.com/photo-1571401835393-8c5f35328320?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1606298855672-3efb63017be8?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Goa Beach Retreat": [
+            "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80",
+        ],
+        "Coorg Coffee Country": [
+            "https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1200&q=80",
+        ],
+    }
+    async for d in db.destinations.find({}, {"_id": 0, "id": 1, "title": 1, "image": 1, "images": 1}):
+        current = d.get("images") or []
+        if len(current) >= 3:
+            continue
+        extras = extra_images_map.get(d["title"], [])
+        combined = []
+        seen = set()
+        for url in [d["image"]] + current + extras:
+            if url and url not in seen:
+                seen.add(url)
+                combined.append(url)
+        await db.destinations.update_one({"id": d["id"]}, {"$set": {"images": combined[:4]}})
 
     if await db.bookings.count_documents({}) == 0:
         # Seed a few sample bookings
@@ -518,6 +619,36 @@ async def create_booking(input: BookingCreate):
     )
     await db.bookings.insert_one(booking.dict())
     return booking
+
+
+@api_router.get("/destinations/{dest_id}/reviews", response_model=List[Review])
+async def get_destination_reviews(dest_id: str):
+    docs = await db.reviews.find({"destination_id": dest_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [Review(**d) for d in docs]
+
+
+@api_router.post("/reviews", response_model=Review)
+async def create_review(input: ReviewCreate):
+    if input.rating < 1 or input.rating > 5:
+        raise HTTPException(400, "Rating must be 1-5")
+    booking = await db.bookings.find_one({"id": input.booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(404, "Booking not found")
+    # avoid duplicate review for the same booking
+    existing = await db.reviews.find_one({"booking_id": input.booking_id}, {"_id": 0})
+    if existing:
+        raise HTTPException(400, "Review already exists for this booking")
+    review = Review(
+        destination_id=input.destination_id,
+        booking_id=input.booking_id,
+        rating=input.rating,
+        text=input.text,
+        traveler_name=input.traveler_name or "Traveler",
+    )
+    await db.reviews.insert_one(review.dict())
+    # mark booking as reviewed
+    await db.bookings.update_one({"id": input.booking_id}, {"$set": {"reviewed": True}})
+    return review
 
 
 app.include_router(api_router)

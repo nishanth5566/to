@@ -5,17 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { colors, fonts, radii, shadows, spacing } from '@/src/theme';
-import { api, Destination } from '@/src/api';
+import { api, Destination, Review } from '@/src/api';
+import { ImageCarousel } from '@/src/components/ImageCarousel';
+import { useSaved } from '@/src/store/saved';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -24,11 +24,16 @@ export default function DestinationDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [dest, setDest] = useState<Destination | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const { has, toggle } = useSaved();
 
   useEffect(() => {
     if (!id) return;
-    api.destination(id).then(setDest).catch(e => console.log(e)).finally(() => setLoading(false));
+    Promise.all([api.destination(id), api.destinationReviews(id)])
+      .then(([d, r]) => { setDest(d); setReviews(r); })
+      .catch(e => console.log(e))
+      .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) {
@@ -52,17 +57,17 @@ export default function DestinationDetail() {
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
         {/* Hero */}
         <View style={styles.heroWrap}>
-          <Image source={{ uri: dest.image }} style={styles.heroImage} />
-          <LinearGradient
-            colors={['rgba(26,25,24,0.4)', 'transparent', 'rgba(26,25,24,0.5)']}
-            style={StyleSheet.absoluteFill}
-          />
+          <ImageCarousel images={dest.images && dest.images.length > 0 ? dest.images : [dest.image]} height={360} width={SCREEN_W} />
           <View style={[styles.heroNav, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()} testID="dest-back-btn">
               <Ionicons name="chevron-back" size={22} color={colors.text} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.iconBtn} testID="dest-share-btn">
-              <Ionicons name="heart-outline" size={22} color={colors.text} />
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => toggle(dest.id)}
+              testID="dest-save-btn"
+            >
+              <Ionicons name={has(dest.id) ? 'heart' : 'heart-outline'} size={22} color={has(dest.id) ? colors.primary : colors.text} />
             </TouchableOpacity>
           </View>
           <View style={styles.heroBottom}>
@@ -111,6 +116,43 @@ export default function DestinationDetail() {
               </View>
             ))}
           </View>
+
+          {/* Reviews */}
+          <View style={styles.reviewsHeader}>
+            <Text style={styles.sectionTitle}>Reviews ({reviews.length})</Text>
+            {reviews.length > 0 && (
+              <View style={styles.avgPill}>
+                <Ionicons name="star" size={12} color={colors.accent} />
+                <Text style={styles.avgText}>
+                  {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}
+                </Text>
+              </View>
+            )}
+          </View>
+          {reviews.length === 0 ? (
+            <Text style={styles.noReviews}>No reviews yet. Be the first to share your journey.</Text>
+          ) : (
+            <View style={{ gap: spacing.md }}>
+              {reviews.slice(0, 5).map(r => (
+                <View key={r.id} style={styles.reviewCard} testID={`review-${r.id}`}>
+                  <View style={styles.reviewTop}>
+                    <View style={styles.reviewAvatar}>
+                      <Text style={styles.reviewAvatarText}>{r.traveler_name.charAt(0).toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.reviewerName}>{r.traveler_name}</Text>
+                      <View style={styles.starsRow}>
+                        {[1,2,3,4,5].map(s => (
+                          <Ionicons key={s} name={s <= r.rating ? 'star' : 'star-outline'} size={12} color={colors.accent} />
+                        ))}
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={styles.reviewText}>{r.text}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -149,7 +191,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     ...shadows.soft,
   },
-  heroBottom: { position: 'absolute', left: spacing.lg, bottom: spacing.lg, gap: 8 },
+  heroBottom: { position: 'absolute', left: spacing.lg, bottom: spacing.lg + 20, gap: 8 },
   heroRating: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: 'rgba(250,248,245,0.95)',
@@ -176,6 +218,17 @@ const styles = StyleSheet.create({
   highlightRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   highlightDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
   highlightText: { fontSize: 14, color: colors.text, flex: 1 },
+  reviewsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  avgPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accentSoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radii.pill, marginTop: spacing.sm },
+  avgText: { fontSize: 12, fontWeight: '700', color: colors.text },
+  noReviews: { fontSize: 13, color: colors.textMuted, fontStyle: 'italic', backgroundColor: colors.surface, padding: spacing.md, borderRadius: radii.md, ...shadows.soft },
+  reviewCard: { backgroundColor: colors.surface, padding: spacing.md, borderRadius: radii.card, gap: 8, ...shadows.soft },
+  reviewTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  reviewAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  reviewAvatarText: { fontFamily: fonts.serif, fontSize: 15, fontWeight: '700', color: colors.primaryDark },
+  reviewerName: { fontSize: 13, fontWeight: '600', color: colors.text },
+  starsRow: { flexDirection: 'row', gap: 2, marginTop: 2 },
+  reviewText: { fontSize: 13, color: colors.text, lineHeight: 19 },
   footer: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     backgroundColor: colors.surface,

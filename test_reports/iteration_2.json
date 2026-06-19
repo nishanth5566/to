@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 2 (v2 features) PASS. Backend pytest 25/25 (100%) — 10 new tests covering reviews CRUD (POST /api/reviews happy path on Royal Rajasthan Completed booking → review created, booking.reviewed flips to true; duplicate→400; rating 0→400; rating 6→400; booking_id missing→404; GET /api/destinations/{id}/reviews returns [] for unknown), destination images migration (every destination has images>=1; Kerala Backwaters has 4 images), places metadata (region/vibe/price_band present and in expected enum). 15 regression tests from iteration 1 still pass. Frontend (mobile 390x844): Home save heart (testID home-save-{id}) toggles, persists across tab switch and survives Profile→Saved. Explore filters: region South narrows 5→2, Adventure vibe →1, Budget price →1; explore-clear-filters button shows 'Clear filters (1)' and restores 5 cards. Destination detail (Kerala Backwaters): image hero renders, 4 pagination dots visible, dest-save-btn toggles to filled heart, Book Now opens booking flow. Booking flow Step 1: booking-open-calendar opens calendar-picker bottom sheet, picked Jul 16 + Jul 21 from calendar-day-* cells, calendar-confirm updates the card from 'Jul 19→Jul 23' to 'Jul 16→Jul 21'. Bookings tab: Royal Rajasthan Completed booking shows 'Review posted' state with checkmark (review was created via backend test). Saved screen: reachable via profile-saved, displays saved-card-{id}, tap navigates to /destination/{id}. No red screens. Only pre-existing RN-Web deprecation warnings (shadow*, pointerEvents).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/destinations/{unknown}/reviews", "issue": "Returns 200 + [] for non-existent destination_id (no 404). Acceptable for a public reviews endpoint, but inconsistent with /api/destinations/{id} which 404s. Reference: backend/server.py:624"},
+      {"endpoint": "startup", "issue": "Carry-over from iter 1: @app.on_event deprecated; consider lifespan."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ImageCarousel dots", "issue": "Pagination dots render correctly (4 dots visible for Kerala Backwaters) but lack per-dot testID (no carousel-dot-{n} as described in the agent-to-agent testID list). Only the carousel container has testID='image-carousel'. Reference: src/components/ImageCarousel.tsx:33", "testID": "missing carousel-dot-{n}", "priority": "LOW"},
+      {"component": "Destination reviews list", "issue": "Review cards use testID='review-{r.id}' instead of any review-item-* convention; 'No reviews yet' text has no testID. Both render visually. Reference: app/destination/[id].tsx:133,137", "testID": "no-reviews label missing testID", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "global", "issues": ["Persistent RN-Web warnings: 'shadow*' style props deprecated (use boxShadow); props.pointerEvents deprecated. Same as iter 1 — non-blocking."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_creadx_api.py",
+    "/app/backend/tests/test_creadx_v2_features.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Add per-dot testID `carousel-dot-{n}` to ImageCarousel for deterministic UI testing.",
+    "OPTIONAL: Add testID='no-reviews' to the 'No reviews yet' Text in destination detail; consider renaming review-{id} → review-item-{id} for consistency with naming convention referenced by main agent.",
+    "OPTIONAL: GET /api/destinations/{id}/reviews could 404 when destination_id is unknown for consistency.",
+    "OPTIONAL (carry-over): migrate FastAPI startup/shutdown to lifespan."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 673 lines (was 543 in iter 1) — borderline for the 700-line guideline; SEED_DESTINATIONS/SEED_AGENTS/SEED_PLACES + extra_images_map could be moved into backend/seed_data.py.",
+    "Backend reviews endpoint validates rating range (1–5) and duplicate prevention via collection query (race-safe enough for single-instance app; if scaled, add a unique index on reviews.booking_id).",
+    "All endpoints return data without MongoDB `_id` field (projections used everywhere). Good.",
+    "Frontend uses local AsyncStorage for save/wishlist (per spec) — no backend persistence required."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_creadx_v2_features.py (new)",
+    "/app/test_reports/iteration_2.json (new)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated)"
+  ],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "100% of critical v2 flows"},
+  "seed_data_creation": "Tests created: 1 review (5-star, TEST_review excellent experience) on the seeded Royal Rajasthan Completed booking; 1 additional Pending booking via POST /api/bookings (Kerala Backwaters, Jun 1-5 2026, 3 travelers); place likes incremented by 2 on the first place. No new destinations/agents/places.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL via EXPO_PUBLIC_BACKEND_URL. The duplicate-review test now reliably triggers because the Royal Rajasthan Completed booking has been reviewed and `reviewed: true` persists in DB across runs (reviews collection isn't reseeded). To re-test happy-path review creation you can create a new booking and manually set status='Completed' in Mongo, or call POST /api/bookings then have backend route to flip status (no such endpoint exists). New v2 testIDs that EXIST: home-save-{id}, explore-region-south, explore-region-northeast, explore-vibe-adventure (+ all/family-packages/honeymoon/weekend-getaways), explore-price-budget (+ any/mid/premium), explore-clear-filters, booking-open-calendar, calendar-picker, calendar-day-YYYY-MM-DD, calendar-confirm, booking-review-{id} (same testID is reused for both 'Write a review' button AND 'Review posted' state), review-star-{1..5}, review-text-input, review-submit, profile-saved, saved-card-{id}, dest-save-btn, image-carousel (container). MISSING testIDs (vs main-agent listing): carousel-dot-{n} (dots render visually but no testID); review-item-{id} (uses review-{id} instead); no-reviews.",
+  "rca_of_issue": "No functional bugs. Only minor testID naming gaps (carousel-dot-*, no-reviews) — UI works visually and via functional flows."
+}

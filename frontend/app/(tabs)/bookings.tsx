@@ -14,6 +14,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 
 import { colors, fonts, radii, shadows, spacing } from '@/src/theme';
 import { api, Booking } from '@/src/api';
+import { ReviewModal } from '@/src/components/ReviewModal';
 
 function StatusPill({ status }: { status: Booking['status'] }) {
   const map = {
@@ -29,7 +30,7 @@ function StatusPill({ status }: { status: Booking['status'] }) {
   );
 }
 
-function BookingCard({ b, testID }: { b: Booking; testID: string }) {
+function BookingCard({ b, testID, onReview }: { b: Booking; testID: string; onReview?: (b: Booking) => void }) {
   return (
     <View style={styles.card} testID={testID}>
       <View style={styles.cardTop}>
@@ -51,6 +52,23 @@ function BookingCard({ b, testID }: { b: Booking; testID: string }) {
         <Text style={styles.travelers}>{b.travelers} traveler{b.travelers > 1 ? 's' : ''}</Text>
         <Text style={styles.price}>₹{b.total_price.toLocaleString('en-IN')}</Text>
       </View>
+      {b.status === 'Completed' && onReview && (
+        <TouchableOpacity
+          style={[styles.reviewBtn, b.reviewed && styles.reviewBtnDone]}
+          onPress={() => !b.reviewed && onReview(b)}
+          disabled={b.reviewed}
+          testID={`booking-review-${b.id}`}
+        >
+          <Ionicons
+            name={b.reviewed ? 'checkmark-circle' : 'star-outline'}
+            size={15}
+            color={b.reviewed ? colors.secondary : colors.primary}
+          />
+          <Text style={[styles.reviewBtnText, b.reviewed && { color: colors.secondary }]}>
+            {b.reviewed ? 'Review posted' : 'Write a review'}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -60,6 +78,7 @@ export default function BookingsScreen() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<Booking | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -108,18 +127,29 @@ export default function BookingsScreen() {
             {upcoming.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Upcoming</Text>
-                {upcoming.map(b => <BookingCard key={b.id} b={b} testID={`booking-card-${b.id}`} />)}
+                {upcoming.map(b => <BookingCard key={b.id} b={b} testID={`booking-card-${b.id}`} onReview={setReviewTarget} />)}
               </View>
             )}
             {past.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Past Trips</Text>
-                {past.map(b => <BookingCard key={b.id} b={b} testID={`booking-card-${b.id}`} />)}
+                {past.map(b => <BookingCard key={b.id} b={b} testID={`booking-card-${b.id}`} onReview={setReviewTarget} />)}
               </View>
             )}
           </>
         )}
       </ScrollView>
+
+      {reviewTarget && (
+        <ReviewModal
+          visible={!!reviewTarget}
+          bookingId={reviewTarget.id}
+          destinationId={reviewTarget.destination_id}
+          destinationTitle={reviewTarget.destination_title}
+          onClose={() => setReviewTarget(null)}
+          onSubmitted={() => { setReviewTarget(null); load(); }}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -151,6 +181,14 @@ const styles = StyleSheet.create({
   dateText: { fontSize: 12, color: colors.textMuted, fontWeight: '500' },
   travelers: { fontSize: 12, color: colors.textMuted, fontWeight: '500' },
   price: { fontSize: 15, fontWeight: '700', color: colors.primary, fontFamily: fonts.sans },
+  reviewBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 11, borderRadius: radii.pill,
+    backgroundColor: colors.accentSoft,
+    marginTop: 4,
+  },
+  reviewBtnDone: { backgroundColor: colors.status.confirmedBg },
+  reviewBtnText: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   emptyState: { alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, gap: spacing.sm },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.status.confirmedBg, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   emptyTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: '600', color: colors.text },
